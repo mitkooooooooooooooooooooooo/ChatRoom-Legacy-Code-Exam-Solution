@@ -1,39 +1,31 @@
 # ChatRoom Legacy Code Exam
 
-Starter project for a Software Engineering exam on maintaining legacy code.
-The source is taken from the supplied SoftUni exam skeleton. This repository
-contains the starting point, not a completed solution.
+**Student:** Dimitar Vladimirov  
+**Class:** 12 V
 
-Read the [exam instructions](docs/05.Working-with-Legacy-Code-Exam.docx).
+Solution of the Working with Legacy Code exam: the ChatRoom ASP.NET Core
+application upgraded to .NET 10 LTS, with a service layer, automated tests and
+room membership management.
 
-## Get your own working copy
+## Requirements
 
-1. Fork [this repository](https://github.com/Nik-Sun/ChatRoom-Legacy-Code-Exam)
-   to your GitHub account.
-2. Clone your fork to your computer and open `ChatRoom.sln`.
-3. Keep your changes in your own repository and submit its GitHub URL.
+- .NET 10 SDK (10.0.100 or newer)
+- SQL Server Express LocalDB (installed with Visual Studio) or any local SQL Server instance
 
-## Starting point and environment
+## Local database setup
 
-- The five projects currently target **.NET 6**. Upgrading all of them to
-  **.NET 10 LTS** is part of the exam and has not been done for you.
-- Install the .NET 10 SDK and an IDE that supports it, or use the .NET CLI.
-- The web application uses SQL Server. Its default connection string targets
-  SQL Server Express LocalDB on Windows; configure a local SQL Server instance
-  if you use a different environment.
-- Tests have an Entity Framework Core InMemory setup in
-  `ChatRoom.Tests.Common`. They must not require a running SQL Server instance.
-- Service interfaces, service implementations and test bodies are incomplete.
-  Some service files refer to model namespaces that are not yet present.
-  Completing the model organization, project references and namespaces is
-  part of extracting the service layer.
-- The initial Entity Framework Core package versions are inconsistent between
-  projects. Align compatible versions during the upgrade.
-- Make database operations asynchronous where appropriate and complete the
-  room-owner functionality for adding and removing members.
+The connection string is in `ChatRoom.WebApp/appsettings.json`:
 
-After completing the required upgrade and project changes, verify from the
-solution directory:
+```text
+Server=(localdb)\mssqllocaldb;Database=ChatRoom;Trusted_Connection=True;MultipleActiveResultSets=true
+```
+
+The database is created and seeded automatically on first start (`EnsureCreated`).
+For a different SQL Server instance, change `DefaultConnection`, for example
+`Server=localhost;Database=ChatRoom;User Id=sa;Password=...;TrustServerCertificate=True`.
+Keep personal credentials out of the repository (use `appsettings.Local.json` or user secrets).
+
+## Run and test
 
 ```text
 dotnet restore ChatRoom.sln
@@ -42,34 +34,48 @@ dotnet test ChatRoom.sln
 dotnet run --project ChatRoom.WebApp
 ```
 
-Use the development URL printed by the application. The supplied launch
-profile uses `https://localhost:13369` and `http://localhost:13370`.
+The application listens on `https://localhost:13369` and `http://localhost:13370`.
+Tests use the EF Core InMemory provider and do not need SQL Server.
 
-## Application overview
+## Changes
 
-ChatRoom provides registration, login, chat rooms, room membership and messages.
-The existing controllers contain database operations and business logic that
-must be extracted into services. The exam also requires completing room-owner
-actions for adding and removing members.
+### Framework upgrade
 
-The supplied seed contains these demonstration accounts, with the username
-also used as the password:
+- All five projects target `net10.0` instead of `net6.0`.
+- Entity Framework Core, SQL Server, InMemory, Tools, Identity and Diagnostics packages aligned to `10.0.0`.
+- Removed the obsolete `Microsoft.AspNetCore.Identity` 2.2.0 package (the types come from the Identity 10 packages).
+- Removed the unused `Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation` and `Microsoft.VisualStudio.Web.CodeGeneration.Design` packages.
+- Test packages updated: Microsoft.NET.Test.Sdk 17.14.1, NUnit 3.14.0, NUnit3TestAdapter 5.0.0, NUnit.Analyzers 3.10.0, Moq 4.20.72, coverlet.collector 6.0.4.
+
+### Refactoring
+
+- Database access and business logic moved from the controllers into `HomeService`, `ChatService`,
+  `MessageService` and `UserService` behind their interfaces, registered with dependency injection.
+- Controllers only handle requests, validation, authorization checks and HTTP responses.
+- View models used by the services moved to `ChatRoom.Services/Models`.
+- All database operations are asynchronous and awaited through services and controller actions.
+
+### Room membership management
+
+- Only the room owner can add or remove members; checked in the controller and in `UserService`.
+- Add User lists users who are not members; adding a member twice is rejected.
+- Remove User lists the room members except the owner; the owner cannot be removed.
+- Invalid rooms or users return Not Found / Bad Request without changing data.
+- After a change the user is redirected to the room details with the updated member list.
+
+### Tests
+
+NUnit tests in `ChatRoom.Tests` cover room details, creation, deletion and editing, the user's rooms,
+message creation, users available to add or remove, and membership changes including duplicate adds,
+invalid rooms/users and non-owner attempts. Each test uses its own InMemory database from `TestDb`.
+
+## Demo accounts
 
 | Username | Password |
 | --- | --- |
 | guest | guest |
 | guest2 | guest2 |
 | maria | maria |
-
-## Submission
-
-Submit the URL of your own GitHub repository containing the complete solution,
-implemented tests and updated README. Include your name and class, required
-SDK version, local database setup, run/test instructions and a short description
-of your changes in the README. Ensure the teacher can access the repository.
-
-Do not commit build outputs, IDE caches, database files or personal credentials.
-Passing empty test methods does not meet the testing requirement.
 
 ## Source
 
